@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orphanet Symptom Search</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #e0e0e0;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        header {
+            text-align: center;
+            padding: 40px 20px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            margin-bottom: 30px;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #00d4ff, #7c3aed);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .subtitle {
+            color: #888;
+            font-size: 1.1rem;
+        }
+        
+        .stats {
+            margin-top: 15px;
+            font-size: 0.9rem;
+            color: #666;
+        }
+        
+        .search-section {
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            padding: 30px;
+            margin-bottom: 30px;
+        }
+        
+        .search-box {
+            position: relative;
+            margin-bottom: 20px;
+        }
+        
+        .search-input {
+            width: 100%;
+            padding: 16px 20px;
+            font-size: 1.1rem;
+            border: 2px solid #333;
+            border-radius: 12px;
+            background: #1a1a2e;
+            color: #fff;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+        
+        .search-input:focus {
+            border-color: #7c3aed;
+        }
+        
+        .search-input::placeholder {
+            color: #555;
+        }
+        
+        .autocomplete {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: #252540;
+            border-radius: 0 0 12px 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            z-index: 100;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            display: none;
+        }
+        
+        .autocomplete.active {
+            display: block;
+        }
+        
+        .autocomplete-item {
+            padding: 12px 20px;
+            cursor: pointer;
+            border-bottom: 1px solid #333;
+            transition: background 0.2s;
+        }
+        
+        .autocomplete-item:hover {
+            background: #7c3aed33;
+        }
+        
+        .autocomplete-item:last-child {
+            border-bottom: none;
+        }
+        
+        .selected-symptoms {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .symptom-tag {
+            background: linear-gradient(135deg, #7c3aed, #5b21b6);
+            padding: 8px 16px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+        
+        .symptom-tag .remove {
+            cursor: pointer;
+            opacity: 0.7;
+            font-size: 1.2rem;
+            line-height: 1;
+        }
+        
+        .symptom-tag .remove:hover {
+            opacity: 1;
+        }
+        
+        .search-btn {
+            background: linear-gradient(135deg, #00d4ff, #0099cc);
+            border: none;
+            padding: 14px 40px;
+            font-size: 1.1rem;
+            border-radius: 12px;
+            color: #fff;
+            cursor: pointer;
+            font-weight: 600;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        .search-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(0, 212, 255, 0.3);
+        }
+        
+        .search-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .results-section {
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            padding: 30px;
+        }
+        
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .results-count {
+            color: #888;
+        }
+        
+        .disease-card {
+            background: #1a1a2e;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+            border: 1px solid #333;
+            transition: border-color 0.3s;
+        }
+        
+        .disease-card:hover {
+            border-color: #7c3aed;
+        }
+        
+        .disease-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 15px;
+        }
+        
+        .disease-name {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #fff;
+        }
+        
+        .disease-name a {
+            color: inherit;
+            text-decoration: none;
+        }
+        
+        .disease-name a:hover {
+            color: #00d4ff;
+        }
+        
+        .orpha-code {
+            background: #333;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            color: #888;
+        }
+        
+        .disease-type {
+            color: #666;
+            font-size: 0.9rem;
+            margin-bottom: 15px;
+        }
+        
+        .match-info {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 15px;
+        }
+        
+        .match-stat {
+            background: rgba(124, 58, 237, 0.2);
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+        
+        .match-stat strong {
+            color: #00d4ff;
+        }
+        
+        .matched-symptoms-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        
+        .matched-symptom {
+            font-size: 0.85rem;
+            padding: 6px 12px;
+            border-radius: 6px;
+            background: #252540;
+        }
+        
+        .freq-high {
+            border-left: 3px solid #22c55e;
+        }
+        
+        .freq-medium {
+            border-left: 3px solid #eab308;
+        }
+        
+        .freq-low {
+            border-left: 3px solid #f97316;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid #333;
+            border-top-color: #7c3aed;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .no-results {
+            text-align: center;
+            padding: 60px;
+            color: #666;
+        }
+        
+        .disease-details {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #333;
+        }
+        
+        .toggle-details {
+            background: none;
+            border: 1px solid #444;
+            color: #888;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+        
+        .toggle-details:hover {
+            border-color: #7c3aed;
+            color: #fff;
+        }
+        
+        .all-symptoms {
+            display: none;
+            margin-top: 15px;
+        }
+        
+        .all-symptoms.visible {
+            display: block;
+        }
+        
+        .all-symptoms h4 {
+            margin-bottom: 10px;
+            color: #888;
+            font-weight: normal;
+        }
+        
+        .symptoms-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 8px;
+        }
+        
+        .symptom-item {
+            font-size: 0.8rem;
+            padding: 6px 10px;
+            background: #1f1f35;
+            border-radius: 4px;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .symptom-freq {
+            color: #666;
+            font-size: 0.75rem;
+        }
+        
+        footer {
+            text-align: center;
+            padding: 30px;
+            color: #444;
+            font-size: 0.9rem;
+        }
+        
+        footer a {
+            color: #7c3aed;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔬 Orphanet Symptom Search</h1>
+            <p class="subtitle">Find rare diseases by their clinical signs and symptoms</p>
+            <p class="stats" id="stats">Loading database...</p>
+        </header>
+        
+        <section class="search-section">
+            <div class="search-box">
+                <input 
+                    type="text" 
+                    class="search-input" 
+                    id="symptomInput" 
+                    placeholder="Type a symptom (e.g., seizure, macrocephaly, hearing loss...)"
+                    autocomplete="off"
+                >
+                <div class="autocomplete" id="autocomplete"></div>
+            </div>
+            
+            <div class="selected-symptoms" id="selectedSymptoms"></div>
+            
+            <button class="search-btn" id="searchBtn" disabled>
+                Search Diseases
+            </button>
+        </section>
+        
+        <section class="results-section" id="resultsSection" style="display: none;">
+            <div class="results-header">
+                <h2>Results</h2>
+                <span class="results-count" id="resultsCount"></span>
+            </div>
+            <div id="resultsContainer"></div>
+        </section>
+        
+        <footer>
+            Data from <a href="https://www.orphadata.com" target="_blank">Orphadata</a> 
+            (HPO Disease Annotations) under CC-BY-4.0 license
+        </footer>
+    </div>
+    
+    <script>
+        const symptomInput = document.getElementById('symptomInput');
+        const autocomplete = document.getElementById('autocomplete');
+        const selectedSymptoms = document.getElementById('selectedSymptoms');
+        const searchBtn = document.getElementById('searchBtn');
+        const resultsSection = document.getElementById('resultsSection');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const resultsCount = document.getElementById('resultsCount');
+        const statsEl = document.getElementById('stats');
+        
+        let symptoms = [];
+        let selectedList = [];
+        let debounceTimer;
+        
+        // Load stats
+        fetch('/api/stats')
+            .then(r => r.json())
+            .then(data => {
+                statsEl.textContent = `${data.total_diseases.toLocaleString()} diseases • ${data.total_symptoms.toLocaleString()} symptoms`;
+            })
+            .catch(() => {
+                statsEl.textContent = 'Database loaded';
+            });
+        
+        // Symptom input handling
+        symptomInput.addEventListener('input', (e) => {
+            clearTimeout(debounceTimer);
+            const query = e.target.value.trim();
+            
+            if (query.length < 2) {
+                autocomplete.classList.remove('active');
+                return;
+            }
+            
+            debounceTimer = setTimeout(() => {
+                fetch(`/api/symptoms?q=${encodeURIComponent(query)}`)
+                    .then(r => r.json())
+                    .then(data => {
+                        // Filter out already selected
+                        const filtered = data.filter(s => !selectedList.includes(s));
+                        renderAutocomplete(filtered);
+                    });
+            }, 150);
+        });
+        
+        symptomInput.addEventListener('focus', () => {
+            if (symptomInput.value.length >= 2) {
+                autocomplete.classList.add('active');
+            }
+        });
+        
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.search-box')) {
+                autocomplete.classList.remove('active');
+            }
+        });
+        
+        function renderAutocomplete(items) {
+            if (items.length === 0) {
+                autocomplete.classList.remove('active');
+                return;
+            }
+            
+            autocomplete.innerHTML = items.map(item => `
+                <div class="autocomplete-item" data-symptom="${item}">${item}</div>
+            `).join('');
+            
+            autocomplete.classList.add('active');
+            
+            // Add click handlers
+            autocomplete.querySelectorAll('.autocomplete-item').forEach(el => {
+                el.addEventListener('click', () => {
+                    addSymptom(el.dataset.symptom);
+                });
+            });
+        }
+        
+        function addSymptom(symptom) {
+            if (!selectedList.includes(symptom)) {
+                selectedList.push(symptom);
+                renderSelectedSymptoms();
+            }
+            symptomInput.value = '';
+            autocomplete.classList.remove('active');
+            symptomInput.focus();
+        }
+        
+        function removeSymptom(symptom) {
+            selectedList = selectedList.filter(s => s !== symptom);
+            renderSelectedSymptoms();
+        }
+        
+        function renderSelectedSymptoms() {
+            selectedSymptoms.innerHTML = selectedList.map(s => `
+                <span class="symptom-tag">
+                    ${s}
+                    <span class="remove" data-symptom="${s}">&times;</span>
+                </span>
+            `).join('');
+            
+            selectedSymptoms.querySelectorAll('.remove').forEach(el => {
+                el.addEventListener('click', () => {
+                    removeSymptom(el.dataset.symptom);
+                });
+            });
+            
+            searchBtn.disabled = selectedList.length === 0;
+        }
+        
+        // Search handling
+        searchBtn.addEventListener('click', performSearch);
+        
+        async function performSearch() {
+            if (selectedList.length === 0) return;
+            
+            resultsSection.style.display = 'block';
+            resultsContainer.innerHTML = `
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>Searching diseases...</p>
+                </div>
+            `;
+            
+            try {
+                const response = await fetch('/api/search', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ symptoms: selectedList })
+                });
+                
+                const data = await response.json();
+                renderResults(data);
+            } catch (err) {
+                resultsContainer.innerHTML = `
+                    <div class="no-results">
+                        <p>Error searching. Please try again.</p>
+                    </div>
+                `;
+            }
+        }
+        
+        function getFrequencyClass(freq) {
+            if (freq.includes('Very frequent') || freq.includes('99-80')) return 'freq-high';
+            if (freq.includes('Frequent') || freq.includes('79-30')) return 'freq-medium';
+            return 'freq-low';
+        }
+        
+        function renderResults(data) {
+            resultsCount.textContent = `${data.total_matches} disease${data.total_matches !== 1 ? 's' : ''} found`;
+            
+            if (data.diseases.length === 0) {
+                resultsContainer.innerHTML = `
+                    <div class="no-results">
+                        <p>No diseases found matching these symptoms.</p>
+                        <p>Try adding more symptoms or using different terms.</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            resultsContainer.innerHTML = data.diseases.map((disease, idx) => `
+                <div class="disease-card">
+                    <div class="disease-header">
+                        <div>
+                            <div class="disease-name">
+                                <a href="${disease.expert_link}" target="_blank">${disease.name}</a>
+                            </div>
+                            <div class="disease-type">${disease.disorder_type}</div>
+                        </div>
+                        <span class="orpha-code">ORPHA:${disease.orpha_code}</span>
+                    </div>
+                    
+                    <div class="match-info">
+                        <span class="match-stat">
+                            <strong>${disease.match_count}</strong> / ${data.query_symptoms.length} symptoms matched
+                        </span>
+                        <span class="match-stat">
+                            <strong>${disease.total_symptoms}</strong> total symptoms
+                        </span>
+                    </div>
+                    
+                    <div class="matched-symptoms-list">
+                        ${disease.matched_symptoms.map(s => `
+                            <span class="matched-symptom ${getFrequencyClass(s.frequency)}" 
+                                  title="${s.frequency}">
+                                ${s.symptom}
+                            </span>
+                        `).join('')}
+                    </div>
+                    
+                    <div class="disease-details">
+                        <button class="toggle-details" data-idx="${idx}">
+                            Show all ${disease.total_symptoms} symptoms
+                        </button>
+                        <div class="all-symptoms" id="details-${idx}"></div>
+                    </div>
+                </div>
+            `).join('');
+            
+            // Add toggle handlers
+            document.querySelectorAll('.toggle-details').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const idx = btn.dataset.idx;
+                    const detailsDiv = document.getElementById(`details-${idx}`);
+                    const disease = data.diseases[idx];
+                    
+                    if (detailsDiv.classList.contains('visible')) {
+                        detailsDiv.classList.remove('visible');
+                        btn.textContent = `Show all ${disease.total_symptoms} symptoms`;
+                    } else {
+                        // Fetch full disease details
+                        const resp = await fetch(`/api/disease/${disease.orpha_code}`);
+                        const fullDisease = await resp.json();
+                        
+                        detailsDiv.innerHTML = `
+                            <h4>All symptoms:</h4>
+                            <div class="symptoms-grid">
+                                ${fullDisease.symptoms.map(s => `
+                                    <div class="symptom-item ${getFrequencyClass(s.frequency)}">
+                                        <span>${s.term}</span>
+                                        <span class="symptom-freq">${s.frequency.split('(')[0].trim()}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        `;
+                        detailsDiv.classList.add('visible');
+                        btn.textContent = 'Hide symptoms';
+                    }
+                });
+            });
+        }
+        
+        // Keyboard navigation
+        symptomInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const firstItem = autocomplete.querySelector('.autocomplete-item');
+                if (firstItem) {
+                    addSymptom(firstItem.dataset.symptom);
+                }
+            }
+        });
+    </script>
+</body>
+</html>
